@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="dranix_black">#FF050508</color>
+    <color name="dranix_dark">#FF0D0D18</color>
+    <color name="dranix_card">#FF1A1A2E</color>
+    <color name="dranix_violet">#FF7C3AED</color>
+    <color name="dranix_blue">#FF00D4FF</color>
+    <color name="dranix_white">#FFFFFFFF</color>
+    <color name="dranix_green">#FF34C759</color>
+    <color name="dranix_red">#FFFF3B30</color>
+    <color name="dranix_orange">#FFFF9F0A</color>
+    <color name="dranix_teal">#FF30B0C7</color>
+    <color name="dranix_text_dim">#FF666688</color>
+</resources>
