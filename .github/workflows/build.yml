@@ -1,0 +1,111 @@
+name: DranixOS ROM Builder
+
+on:
+  workflow_dispatch:
+    inputs:
+      BUILD_TYPE:
+        description: 'Build type'
+        required: true
+        default: 'userdebug'
+        type: choice
+        options:
+          - userdebug
+          - user
+
+jobs:
+  build:
+    name: Build DranixOS for Redmi Note 9 Pro Max
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+
+    steps:
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get clean
+          df -h
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex \
+            g++-multilib gcc-multilib git gnupg gperf \
+            imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev liblz4-tool libncurses5 libncurses5-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush \
+            rsync schedtool squashfs-tools xsltproc zip \
+            zlib1g-dev python3 openjdk-11-jdk
+
+      - name: Setup repo tool
+        run: |
+          mkdir ~/bin
+          curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+          chmod a+x ~/bin/repo
+          echo "$HOME/bin" >> $GITHUB_PATH
+          git config --global user.name "krishnachaitanyar875"
+          git config --global user.email "krishnachaitanyar875@users.noreply.github.com"
+
+      - name: Initialize RisingOS source
+        run: |
+          mkdir -p ~/rom
+          cd ~/rom
+          repo init \
+            -u https://github.com/RisingTechOSS/android \
+            -b fourteen \
+            --depth=1 \
+            --no-clone-bundle \
+            --no-tags
+
+      - name: Sync source
+        run: |
+          cd ~/rom
+          repo sync -c -j$(nproc) \
+            --force-sync \
+            --no-clone-bundle \
+            --no-tags \
+            --optimized-fetch \
+            --prune
+
+      - name: Clone device trees
+        run: |
+          cd ~/rom
+          git clone --depth=1 \
+            https://github.com/LineageOS/android_device_xiaomi_miatoll \
+            device/xiaomi/miatoll
+
+          git clone --depth=1 \
+            https://github.com/LineageOS/android_kernel_xiaomi_sm6250 \
+            kernel/xiaomi/sm6250
+
+          git clone --depth=1 \
+            https://github.com/TheMuppets/proprietary_vendor_xiaomi_miatoll \
+            vendor/xiaomi/miatoll
+
+      - name: Setup ccache
+        run: |
+          ccache -M 25G
+          ccache -o compression=true
+
+      - name: Build DranixOS
+        run: |
+          cd ~/rom
+          export USE_CCACHE=1
+          export CCACHE_EXEC=$(which ccache)
+          export ALLOW_MISSING_DEPENDENCIES=true
+          source build/envsetup.sh
+          lunch lineage_miatoll-${{ github.event.inputs.BUILD_TYPE }}
+          mka bacon -j$(nproc)
+
+      - name: Upload ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: DranixOS-miatoll-${{ github.run_number }}
+          path: |
+            ~/rom/out/target/product/miatoll/*.zip
+            ~/rom/out/target/product/miatoll/boot.img
+          retention-days: 30
